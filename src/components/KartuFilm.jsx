@@ -1,6 +1,7 @@
+import { memo } from 'react';
 import { Star, Check, RotateCcw, Trash2 } from 'lucide-react';
 
-export default function KartuFilm({ film, onHapusFilm, onToggleStatus }) {
+function KartuFilm({ film, onHapusFilm, onToggleStatus }) {
   const isWatched = film.status === 'Sudah Ditonton';
 
   return (
@@ -30,7 +31,7 @@ export default function KartuFilm({ film, onHapusFilm, onToggleStatus }) {
       <div className="card-actions">
         <button
           type="button"
-          onClick={() => onToggleStatus(film.id)}
+          onClick={() => onToggleStatus(film.id, film.status)}
           className={`btn-action ${isWatched ? 'btn-status-toggle' : 'btn-status-mark'}`}
           title={isWatched ? 'Tandai belum ditonton' : 'Tandai sudah ditonton'}
         >
@@ -60,3 +61,5 @@ export default function KartuFilm({ film, onHapusFilm, onToggleStatus }) {
     </article>
   );
 }
+
+export default memo(KartuFilm);

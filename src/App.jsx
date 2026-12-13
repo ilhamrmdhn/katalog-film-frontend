@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import Header from './components/Header';
 import RingkasanFilm from './components/RingkasanFilm';
 import FormTambahFilm from './components/FormTambahFilm';
 import DaftarFilm from './components/DaftarFilm';
-import RekomendasiFilmAPI from './components/RekomendasiFilmAPI';
+
+const RekomendasiFilmAPI = lazy(() => import('./components/RekomendasiFilmAPI'));
 import './App.css';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/films';
@@ -14,7 +15,7 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState(null);
 
-  const muatDaftarFilm = async () => {
+  const muatDaftarFilm = useCallback(async () => {
     setIsLoading(true);
     setErrorMessage(null);
     try {
@@ -29,13 +30,13 @@ export default function App() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     muatDaftarFilm();
-  }, []);
+  }, [muatDaftarFilm]);
 
-  const handleTambahFilm = async (filmBaru) => {
+  const handleTambahFilm = useCallback(async (filmBaru) => {
     const { id: _ignoredId, ...payload } = filmBaru;
     try {
       const response = await fetch(API_URL, {
@@ -51,9 +52,9 @@ export default function App() {
     } catch (err) {
       alert(err.message || 'Gagal menyimpan film ke server.');
     }
-  };
+  }, []);
 
-  const handleHapusFilm = async (id) => {
+  const handleHapusFilm = useCallback(async (id) => {
     const konfirmasi = window.confirm('Hapus film ini dari katalog?');
     if (!konfirmasi) return;
     try {
@@ -65,13 +66,11 @@ export default function App() {
     } catch (err) {
       alert(err.message || 'Gagal menghapus film di server.');
     }
-  };
+  }, []);
 
-  const handleToggleStatus = async (id) => {
-    const target = daftarFilm.find((film) => film.id === id);
-    if (!target) return;
+  const handleToggleStatus = useCallback(async (id, statusSaatIni) => {
     const statusBaru =
-      target.status === 'Sudah Ditonton' ? 'Belum Ditonton' : 'Sudah Ditonton';
+      statusSaatIni === 'Sudah Ditonton' ? 'Belum Ditonton' : 'Sudah Ditonton';
     try {
       const response = await fetch(`${API_URL}/${id}`, {
         method: 'PATCH',
@@ -88,7 +87,7 @@ export default function App() {
     } catch (err) {
       alert(err.message || 'Gagal memperbarui status film di server.');
     }
-  };
+  }, []);
 
   return (
     <div className="site-wrapper">
@@ -138,7 +137,16 @@ export default function App() {
             )}
           </>
         ) : (
-          <RekomendasiFilmAPI onImportFilm={handleTambahFilm} />
+          <Suspense
+            fallback={
+              <div className="api-state-panel loading-panel">
+                <div className="spinner"></div>
+                <p className="state-title">Memuat halaman eksplorasi...</p>
+              </div>
+            }
+          >
+            <RekomendasiFilmAPI onImportFilm={handleTambahFilm} />
+          </Suspense>
         )}
       </main>
 

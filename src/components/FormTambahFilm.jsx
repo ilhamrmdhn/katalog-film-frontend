@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
+import { validasiInputFilm } from '../utils/filmUtils';
 
 export default function FormTambahFilm({ onTambahFilm }) {
   const [judul, setJudul] = useState('');
@@ -13,8 +14,9 @@ export default function FormTambahFilm({ onTambahFilm }) {
   const handleSubmit = (e) => {
     e.preventDefault();
 
-    if (!judul.trim() || !sutradara.trim()) {
-      alert('Judul film dan sutradara wajib diisi!');
+    const hasilValidasi = validasiInputFilm({ judul, sutradara, tahun, rating });
+    if (!hasilValidasi.valid) {
+      alert(hasilValidasi.error);
       return;
     }
 

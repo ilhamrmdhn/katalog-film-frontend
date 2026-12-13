@@ -1,15 +1,11 @@
-export default function RingkasanFilm({ daftarFilm }) {
-  const totalFilm = daftarFilm.length;
-  const sudahDitonton = daftarFilm.filter((f) => f.status === 'Sudah Ditonton').length;
-  const belumDitonton = totalFilm - sudahDitonton;
+import { memo, useMemo } from 'react';
+import { hitungRingkasanFilm } from '../utils/filmUtils';
 
-  const rataRataRating =
-    totalFilm > 0
-      ? (
-          daftarFilm.reduce((acc, curr) => acc + Number(curr.rating), 0) /
-          totalFilm
-        ).toFixed(1)
-      : '0.0';
+function RingkasanFilm({ daftarFilm }) {
+  const { totalFilm, sudahDitonton, belumDitonton, rataRataRating } = useMemo(
+    () => hitungRingkasanFilm(daftarFilm),
+    [daftarFilm],
+  );
 
   return (
     <section className="stats-grid">
@@ -35,3 +31,5 @@ export default function RingkasanFilm({ daftarFilm }) {
     </section>
   );
 }
+
+export default memo(RingkasanFilm);

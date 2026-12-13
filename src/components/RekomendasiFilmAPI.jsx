@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Search, RotateCcw, AlertCircle, Plus, Star } from 'lucide-react';
+import { bersihkanSinopsis } from '../utils/filmUtils';
 
 export default function RekomendasiFilmAPI({ onImportFilm }) {
   const [keyword, setKeyword] = useState('');
@@ -36,6 +37,14 @@ export default function RekomendasiFilmAPI({ onImportFilm }) {
   };
 
   useEffect(() => {
+    const timer = setTimeout(() => {
+      setKeyword(inputCari.trim());
+    }, 400);
+
+    return () => clearTimeout(timer);
+  }, [inputCari]);
+
+  useEffect(() => {
     fetchFilmDariAPI(keyword);
   }, [keyword]);
 
@@ -45,9 +54,7 @@ export default function RekomendasiFilmAPI({ onImportFilm }) {
   };
 
   const handleTambahKeKatalog = (show) => {
-    const sinopsisBersih = show.summary
-      ? show.summary.replace(/<[^>]+>/g, '').trim()
-      : 'Sinopsis tidak tersedia.';
+    const sinopsisBersih = bersihkanSinopsis(show.summary);
 
     const filmBaru = {
       id: Date.now(),
@@ -125,9 +132,7 @@ export default function RekomendasiFilmAPI({ onImportFilm }) {
             const genre = show.genres && show.genres.length > 0 ? show.genres[0] : 'Umum';
             const year = show.premiered ? show.premiered.slice(0, 4) : '-';
             const ratingScore = show.rating && show.rating.average ? show.rating.average : '7.5';
-            const synopsis = show.summary
-              ? show.summary.replace(/<[^>]+>/g, '').trim()
-              : 'Sinopsis tidak tersedia.';
+            const synopsis = bersihkanSinopsis(show.summary);
 
             return (
               <article key={show.id} className="movie-card">
