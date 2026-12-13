@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { Plus } from 'lucide-react';
+import { LogOut, Plus, Sparkles } from 'lucide-react';
 import { validasiInputFilm } from '../utils/filmUtils';
+
+const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
 
 export default function FormTambahFilm({ onTambahFilm }) {
   const [judul, setJudul] = useState('');
@@ -10,6 +12,113 @@ export default function FormTambahFilm({ onTambahFilm }) {
   const [rating, setRating] = useState('8.0');
   const [status, setStatus] = useState('Belum Ditonton');
   const [sinopsis, setSinopsis] = useState('');
+
+  const [token, setToken] = useState(
+    () => sessionStorage.getItem('filmfolio_token') || '',
+  );
+  const [username, setUsername] = useState('admin');
+  const [password, setPassword] = useState('');
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState('');
+
+  const [teksAi, setTeksAi] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState('');
+  const [aiInfo, setAiInfo] = useState('');
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setAuthLoading(true);
+    setAuthError('');
+
+    try {
+      const response = await fetch(`${API_BASE}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: username.trim(), password }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const msg = Array.isArray(data.message)
+          ? data.message.join(', ')
+          : data.message;
+        throw new Error(msg || 'Gagal masuk.');
+      }
+
+      sessionStorage.setItem('filmfolio_token', data.access_token);
+      setToken(data.access_token);
+      setPassword('');
+    } catch (err) {
+      setAuthError(err.message || 'Gagal terhubung ke server autentikasi.');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleLogout = () => {
+    sessionStorage.removeItem('filmfolio_token');
+    setToken('');
+    setAiError('');
+    setAiInfo('');
+  };
+
+  const handleBuatDrafAi = async () => {
+    setAiError('');
+    setAiInfo('');
+
+    if (teksAi.trim().length < 5) {
+      setAiError('Masukkan deskripsi film minimal 5 karakter.');
+      return;
+    }
+
+    setAiLoading(true);
+    try {
+      const response = await fetch(`${API_BASE}/ai/parse-film`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ teks: teksAi.trim() }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (response.status === 401) {
+        sessionStorage.removeItem('filmfolio_token');
+        setToken('');
+        throw new Error(
+          'Sesi login berakhir atau tidak valid. Silakan masuk kembali.',
+        );
+      }
+
+      if (!response.ok) {
+        const msg = Array.isArray(data.message)
+          ? data.message.join(', ')
+          : data.message;
+        throw new Error(msg || `Gagal memproses draf AI (status ${response.status}).`);
+      }
+
+      setJudul(data.judul || '');
+      setSutradara(data.sutradara || '');
+      setGenre(data.genre || 'Drama');
+      setTahun(data.tahun || new Date().getFullYear());
+      setRating(String(data.rating ?? '7.5'));
+      setStatus(data.status || 'Belum Ditonton');
+      setSinopsis(data.sinopsis || '');
+
+      setAiInfo(
+        data.fallbackUsed
+          ? 'Input tidak memuat data film lengkap sehingga nilai fallback aman diterapkan. Periksa form lalu klik Simpan ke Katalog.'
+          : 'Draf berhasil diisi oleh AI. Periksa data di bawah lalu klik Simpan ke Katalog untuk menyimpan.',
+      );
+    } catch (err) {
+      setAiError(err.message || 'Terjadi kesalahan saat menghubungi layanan AI.');
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -40,6 +149,8 @@ export default function FormTambahFilm({ onTambahFilm }) {
     setRating('8.0');
     setStatus('Belum Ditonton');
     setSinopsis('');
+    setTeksAi('');
+    setAiInfo('');
   };
 
   return (
@@ -47,6 +158,70 @@ export default function FormTambahFilm({ onTambahFilm }) {
       <div className="panel-header">
         <h2 className="panel-title">Tambah Film</h2>
         <p className="panel-desc">Lengkapi formulir untuk menambahkan catatan film baru</p>
+      </div>
+
+      <div className="ai-draft-box">
+        <div className="ai-draft-header">
+          <div>
+            <h3 className="ai-draft-title">
+              <Sparkles size={15} />
+              <span>Asisten Draf AI (Human-in-the-Loop)</span>
+            </h3>
+            <p className="ai-draft-sub">
+              Tulis catatan singkat, AI akan mengisi form di bawah sebagai draf untuk Anda tinjau sebelum disimpan.
+            </p>
+          </div>
+          {token && (
+            <button type="button" onClick={handleLogout} className="btn-logout">
+              <LogOut size={13} />
+              <span>Keluar</span>
+            </button>
+          )}
+        </div>
+
+        {!token ? (
+          <form onSubmit={handleLogin} className="ai-login-row">
+            <input
+              type="text"
+              placeholder="Username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              required
+            />
+            <input
+              type="password"
+              placeholder="Password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+            <button type="submit" className="btn-ai" disabled={authLoading}>
+              {authLoading ? 'Memproses...' : 'Masuk'}
+            </button>
+          </form>
+        ) : (
+          <div className="ai-input-row">
+            <textarea
+              rows="2"
+              placeholder="Contoh: Baru nonton Dune Part Two karya Denis Villeneuve tahun 2024 genre sci-fi rating 9.0, sudah ditonton"
+              value={teksAi}
+              onChange={(e) => setTeksAi(e.target.value)}
+            />
+            <button
+              type="button"
+              onClick={handleBuatDrafAi}
+              className="btn-ai"
+              disabled={aiLoading}
+            >
+              <Sparkles size={15} />
+              <span>{aiLoading ? 'Memproses...' : 'Buat Draf AI'}</span>
+            </button>
+          </div>
+        )}
+
+        {authError && <p className="ai-error-msg">{authError}</p>}
+        {aiError && <p className="ai-error-msg">{aiError}</p>}
+        {aiInfo && <p className="ai-info-msg">{aiInfo}</p>}
       </div>
 
       <form onSubmit={handleSubmit} className="entry-form">
